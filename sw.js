@@ -1,5 +1,5 @@
-const C='registro-obra-v5';
-const CORE=['./','index.html','app.js','manifest.json','icon-192.png','icon-512.png','config.js','privacidad.html','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
+const C='registro-obra-v6';
+const CORE=['./','index.html','app.js','manifest.json','icon-192.png','icon-512.png','config.js','privacidad.html','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||/googleapis|accounts.google|gstatic/.test(u.hostname))return;
