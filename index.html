@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Registro de Obra</title>
+<meta name="theme-color" content="#2f6b3a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--v:#2f6b3a;--v2:#e8f3ea;--t:#1d2a20;--g:#6b7a6e;--b:#d6e2d8;--r:#b3261e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--t);background:#f6f8f5}
+header{background:var(--v);color:#fff;padding:14px 16px calc(14px);position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0}#projSel option{color:#000}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;border:1px solid #c7d0c9;color:#1d2a20;border-radius:24px;padding:12px 18px;font-size:16px;font-weight:600;width:100%;cursor:pointer}
+.welcome{text-align:center}.welcome h2{margin:6px 0}header .proj{font-size:12px;opacity:.85}
+#sync{font-size:12px;background:rgba(255,255,255,.18);padding:4px 9px;border-radius:12px;cursor:pointer;white-space:nowrap}
+main{padding:14px 14px 90px;max-width:820px;margin:auto}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--b);display:flex;z-index:1000;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:10px 2px 8px;font-size:11px;color:var(--g);cursor:pointer}
+nav button b{display:block;font-size:20px;font-weight:normal}nav button.on{color:var(--v);font-weight:600}
+.card{background:#fff;border:1px solid var(--b);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--g);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--b);border-radius:9px;font-size:16px;background:#fff;font-family:inherit}
+textarea{min-height:70px}
+.row{display:flex;gap:8px;align-items:flex-end}.row>*{flex:1}
+.btn{background:var(--v);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:15px;cursor:pointer;font-weight:600}
+.btn.sec{background:var(--v2);color:var(--v)}.btn.del{background:#fbe9e7;color:var(--r)}.btn.sm{padding:8px 11px;font-size:13px}
+.btn.full{width:100%}.mini{flex:0 0 auto}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.foto{position:relative}.foto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.foto select{padding:4px;font-size:12px;margin-top:4px}.foto .x{position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:50%;width:24px;height:24px;cursor:pointer}
+.gps{font-size:13px;color:var(--g);margin-top:6px}
+.item{display:flex;gap:10px;align-items:flex-start}.item img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:0 0 64px}
+.item h3{margin:0 0 3px;font-size:15px}.item p{margin:0;font-size:13px;color:var(--g)}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:9px;background:var(--v2);color:var(--v);margin-right:4px}
+.tag.pend{background:#fff4d6;color:#8a6100}.tag.err{background:#fbe9e7;color:var(--r)}
+#map{height:62vh;border-radius:12px;border:1px solid var(--b)}
+.list li{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--b)}
+.list{list-style:none;padding:0;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--b)}th{color:var(--g);font-weight:600}
+td.n,th.n{text-align:right}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{background:var(--v2);border-radius:10px;padding:10px}.kpi b{display:block;font-size:20px;color:var(--v)}.kpi span{font-size:12px;color:var(--g)}
+.hint{font-size:13px;color:var(--g);line-height:1.45}.hint ol{padding-left:18px}
+pre{background:#1d2a20;color:#e8f3ea;padding:10px;border-radius:8px;font-size:11px;max-height:200px;overflow:auto;white-space:pre-wrap}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#1d2a20;color:#fff;padding:10px 16px;border-radius:10px;z-index:2000;font-size:14px;display:none;max-width:90%}
+.hide{display:none}
+@media print{header,nav,.noprint{display:none!important}main{padding:0}.card{break-inside:avoid;border:0}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><div style="flex:1"><h1>Registro de Obra</h1><select id="projSel" onchange="cambiarProyecto(this.value)" style="background:transparent;color:#fff;border:0;padding:2px 0;font-size:14px;width:auto;max-width:100%"></select></div><span id="sync" onclick="syncAll(true)">…</span></header>
+<main>
+
+<!-- NUEVO -->
+<section id="v-nuevo">
+ <div class="card welcome hide" id="welcome">
+  <img src="icon-192.png" width="64" style="border-radius:14px"><h2>Bienvenido</h2>
+  <p class="hint">Entra con tu cuenta de Google para que tus fotos y registros se guarden en tu Drive.</p>
+  <button class="gbtn" onclick="login()"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20">Entrar con Google</button>
+  <p class="hint" style="margin-top:12px"><a href="#" onclick="skipLogin();return false">Usar sin cuenta por ahora</a></p>
+ </div>
+ <div class="card welcome hide" id="welcomeProj"><h2>¿Cómo se llama tu primer proyecto?</h2>
+  <input id="wProj" placeholder="Ej: Jardín Botánico Viña"><button class="btn full" style="margin-top:10px" onclick="crearProyecto($('wProj').value)">Crear</button></div>
+ <div class="card">
+  <label>Fotos</label>
+  <div class="row"><button class="btn sec" onclick="pick(true)">📷 Tomar foto</button><button class="btn sec" onclick="pick(false)">🖼️ Galería</button></div>
+  <input type="file" id="fCam" accept="image/*" capture="environment" class="hide" multiple>
+  <input type="file" id="fGal" accept="image/*" class="hide" multiple>
+  <div class="fotos" id="fotos"></div>
+ </div>
+ <div class="card">
+  <div class="row"><div><label>Fecha</label><input type="date" id="fecha"></div>
+   <div><label>Estado</label><select id="estado"><option>Terminada</option><option>En curso</option><option>Pendiente</option></select></div></div>
+  <label>Área</label><div class="row"><select id="area"></select><button class="btn sec sm mini" onclick="quickAdd('areas','area')">＋</button></div>
+  <label>Tarea</label><div class="row"><select id="tarea"></select><button class="btn sec sm mini" onclick="quickAdd('tareas','tarea')">＋</button></div>
+  <label>Responsable</label><div class="row"><select id="responsable"></select><button class="btn sec sm mini" onclick="quickAdd('responsables','responsable')">＋</button></div>
+  <label>Descripción</label><textarea id="descripcion" placeholder="Qué se hizo, cantidades, especies, metros…"></textarea>
+  <div class="row"><div><label>Costo (CLP, opcional)</label><input type="number" inputmode="numeric" id="costo" placeholder="0"></div>
+   <div><label>Detalle del costo</label><input id="detalleCosto" placeholder="Materiales, mano de obra…"></div></div>
+  <label>Ubicación</label>
+  <div class="row"><button class="btn sec" onclick="getGPS()">📍 Tomar GPS</button><button class="btn sec" onclick="pickOnMap()">🗺️ Marcar en mapa</button></div>
+  <div class="gps" id="gpsTxt">Sin ubicación</div>
+  <label>Notas</label><input id="notas" placeholder="Opcional">
+ </div>
+ <button class="btn full" onclick="guardar()">Guardar registro</button>
+</section>
+
+<!-- REGISTROS -->
+<section id="v-lista" class="hide">
+ <div class="card noprint"><div class="row"><select id="fArea" onchange="renderLista()"></select><select id="fEstado" onchange="renderLista()"><option value="">Todos los estados</option><option>Terminada</option><option>En curso</option><option>Pendiente</option></select></div></div>
+ <div id="lista"></div>
+</section>
+
+<!-- MAPA -->
+<section id="v-mapa" class="hide">
+ <div class="card noprint" id="mapHint" style="display:none"><b>Toca el mapa</b> para marcar la ubicación del registro. <button class="btn sm" onclick="show('nuevo')">Listo</button></div>
+ <div id="map"></div>
+ <div class="row noprint" style="margin-top:10px"><button class="btn sec" onclick="setProjectHere()">Fijar centro del proyecto aquí</button><button class="btn sec" onclick="fitAll()">Ver todos</button></div>
+</section>
+
+<!-- REPORTES -->
+<section id="v-rep" class="hide">
+ <div class="card noprint">
+  <div class="row"><div><label>Desde</label><input type="date" id="rDesde"></div><div><label>Hasta</label><input type="date" id="rHasta"></div></div>
+  <div class="row"><div><label>Área</label><select id="rArea"></select></div><div><label>Responsable</label><select id="rResp"></select></div></div>
+  <label>Proyecto</label><select id="rProj"></select>
+  <label>Fuente</label><select id="rFuente"><option value="local">Este equipo</option><option value="drive">Planilla en Drive (todos los equipos)</option></select>
+  <div class="row" style="margin-top:12px"><button class="btn" onclick="reporte()">Generar</button><button class="btn sec" onclick="exportCSV()">Excel (CSV)</button><button class="btn sec" onclick="window.print()">PDF</button></div>
+ </div>
+ <div id="repOut"></div>
+</section>
+
+<!-- AJUSTES -->
+<section id="v-aj" class="hide">
+ <div class="card"><b>Cuenta</b><div id="cuentaTxt" class="gps"></div>
+  <div class="row" style="margin-top:8px"><button class="gbtn" id="btnLogin" onclick="login()"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20">Entrar con Google</button><button class="btn sm del hide" id="btnLogout" onclick="logout()">Salir</button></div>
+  <label>Tu nombre (quién registra)</label><input id="cfgAutor" onchange="cfg.autor=this.value.trim();saveCfgLS()"></div>
+ <div class="card"><b>Proyectos</b><ul class="list" id="l-proy"></ul><div class="row"><input id="n-proy" placeholder="Nuevo proyecto (ej: Jardín Botánico Talca)"><button class="btn sm mini" onclick="crearProyecto($('n-proy').value)">Agregar</button></div></div>
+ <div class="card"><b>Áreas de <span id="areasDe"></span></b><ul class="list" id="l-areas"></ul><div class="row"><input id="n-areas" placeholder="Nueva área (ej: Sector Cactáceas)"><button class="btn sm mini" onclick="addItem('areas')">Agregar</button></div></div>
+ <div class="card"><b>Tipos de tarea</b><ul class="list" id="l-tareas"></ul><div class="row"><input id="n-tareas" placeholder="Nueva tarea"><button class="btn sm mini" onclick="addItem('tareas')">Agregar</button></div></div>
+ <div class="card"><b>Responsables</b><ul class="list" id="l-responsables"></ul><div class="row"><input id="n-responsables" placeholder="Nombre"><button class="btn sm mini" onclick="addItem('responsables')">Agregar</button></div></div>
+ <div class="card"><b>Respaldo</b> <a href="privacidad.html" target="_blank" style="font-size:12px;float:right">Privacidad</a><div class="row" style="margin-top:8px"><button class="btn sm sec" onclick="backup()">Descargar respaldo</button><button class="btn sm sec" onclick="document.getElementById('fImp').click()">Restaurar</button></div><input type="file" id="fImp" class="hide" accept=".json"></div>
+</section>
+</main>
+
+<nav>
+ <button id="n-nuevo" class="on" onclick="show('nuevo')"><b>＋</b>Nuevo</button>
+ <button id="n-lista" onclick="show('lista')"><b>☰</b>Registros</button>
+ <button id="n-mapa" onclick="show('mapa')"><b>🗺</b>Mapa</button>
+ <button id="n-rep" onclick="show('rep')"><b>📊</b>Reportes</button>
+ <button id="n-aj" onclick="show('aj')"><b>⚙</b>Ajustes</button>
+</nav>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
