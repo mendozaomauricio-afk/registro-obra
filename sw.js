@@ -1,4 +1,4 @@
-const C='registro-obra-v4';
+const C='registro-obra-v5';
 const CORE=['./','index.html','app.js','manifest.json','icon-192.png','icon-512.png','config.js','privacidad.html','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
