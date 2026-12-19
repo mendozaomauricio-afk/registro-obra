@@ -54,6 +54,7 @@ function renderAjustes(){['areas','tareas','responsables'].forEach(l=>{$('l-'+l)
   $('areasDe').textContent=P().nombre||'(sin proyecto)';$('cfgAutor').value=cfg.autor;
   $('l-proy').innerHTML=cfg.proyectos.map((p,i)=>`<li><span>${p.id===cfg.actual?'● ':''}${esc(p.nombre)}</span><span><button class="btn sec sm" onclick="renombrar(${i})">Renombrar</button> <button class="btn del sm" onclick="borrarProy(${i})">Quitar</button></span></li>`).join('')||'<li class="hint">Aún no hay proyectos</li>';
   $('cuentaTxt').innerHTML=tok.email?`Conectado como <b>${esc(tok.email)}</b>. Tus registros se guardan en tu Drive, carpeta “Registro de Obra”.`:'Sin cuenta: los registros quedan solo en este equipo.';
+  const shk=tok.email&&dc()['sheet:'+P().id];if(shk)$('cuentaTxt').innerHTML+=` <br><a href="https://docs.google.com/spreadsheets/d/${shk.id}" target="_blank">Abrir planilla de ${esc(P().nombre)}</a>`;
   $('btnLogin').classList.toggle('hide',!!tok.email);$('btnLogout').classList.toggle('hide',!tok.email);}
 
 // ---------- fotos ----------
@@ -165,7 +166,7 @@ function renderLista(){const a=$('fArea').value,e=$('fEstado').value;
   $('lista').innerHTML=L.map(r=>`<div class="card"><div class="item">${r.fotos[0]?`<img src="data:image/jpeg;base64,${r.fotos[0].data}">`:''}<div style="flex:1">
    <h3>${esc(r.tarea)} · ${esc(r.area)}</h3><p>${r.fecha} · ${esc(r.responsable||'Sin responsable')}${r.costo?' · '+fmt(r.costo):''} · ${r.fotos.length} foto(s)</p>
    ${r.descripcion?`<p style="color:var(--t);margin-top:4px">${esc(r.descripcion)}</p>`:''}
-   <p style="margin-top:6px"><span class="tag">${esc(r.estado)}</span>${r.sync==='ok'?'<span class="tag">En Drive</span>':r.sync==='err'?`<span class="tag err" title="${esc(r.error)}">Error envío</span>`:'<span class="tag pend">Por enviar</span>'}
+   <p style="margin-top:6px"><span class="tag">${esc(r.estado)}</span>${r.sync==='ok'?'<span class="tag">En Drive</span>':r.sync==='err'?`<span class="tag err">Error envío: ${esc(r.error)}</span> <a href="#" onclick="syncAll(true);return false" style="font-size:12px">Reintentar</a>`:'<span class="tag pend">Por enviar</span>'}
    ${r.lat?`<a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank" style="font-size:12px">Ver ubicación</a>`:''}
    ${r.carpeta?` · <a href="${esc(r.carpeta)}" target="_blank" style="font-size:12px">Fotos en Drive</a>`:''}</p></div>
    <button class="btn del sm noprint" onclick="borrar('${r.id}')">🗑</button></div></div>`).join('')||'<p class="hint">Aún no hay registros.</p>';}
