@@ -169,7 +169,7 @@ function renderLista(){const a=$('fArea').value,e=$('fEstado').value;
    <p style="margin-top:6px"><span class="tag">${esc(r.estado)}</span>${r.sync==='ok'?'<span class="tag">En Drive</span>':r.sync==='err'?`<span class="tag err">Error envío: ${esc(r.error)}</span> <a href="#" onclick="syncAll(true);return false" style="font-size:12px">Reintentar</a>`:'<span class="tag pend">Por enviar</span>'}
    ${r.lat?`<a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank" style="font-size:12px">Ver ubicación</a>`:''}
    ${r.carpeta?` · <a href="${esc(r.carpeta)}" target="_blank" style="font-size:12px">Fotos en Drive</a>`:''}</p></div>
-   <button class="btn del sm noprint" onclick="borrar('${r.id}')">🗑</button></div></div>`).join('')||'<p class="hint">Aún no hay registros.</p>';}
+   <div style="display:flex;flex-direction:column;gap:6px"><button class="btn sec sm noprint" title="Compartir" onclick="compartirRegistro('${r.id}')">📤</button><button class="btn del sm noprint" onclick="borrar('${r.id}')">🗑</button></div></div></div>`).join('')||'<p class="hint">Aún no hay registros.</p>';}
 async function borrar(id){if(!confirm('¿Borrar este registro del equipo? (Si ya está en Drive, allá se mantiene)'))return;await del(id);await refresh();renderLista();}
 
 // ---------- mapa ----------
@@ -222,6 +222,88 @@ function exportCSV(){if(!repRows.length)return toast('Genera el reporte primero'
 function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();}
 async function backup(){dl(new Blob([JSON.stringify({cfg,regs:await all()})],{type:'application/json'}),'respaldo-registro-obra-'+hoy()+'.json');}
 $('fImp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const j=JSON.parse(await f.text());if(j.cfg){cfg=Object.assign({},DEF,j.cfg);saveCfgLS();}for(const r of j.regs||[])await put(r);await refresh();fillSel();renderAjustes();toast('Respaldo restaurado');});
+
+
+// ---------- Informe PDF (con fotos) + compartir por WhatsApp ----------
+function cargarJsPDF(){return window.jspdf?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=()=>ko(new Error('Sin internet para crear el PDF'));document.head.appendChild(s);});}
+function dimImg(b64){return new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width,h:i.height});i.onerror=()=>ok({w:4,h:3});i.src='data:image/jpeg;base64,'+b64;});}
+function filtroInforme(){const d=$('rDesde').value,h=$('rHasta').value,a=$('rArea').value,p=$('rResp').value,pj=$('rProj').value;
+  return {pj,d,h,a,p,rows:regs_all.filter(r=>(!pj||r.proyectoId===pj)&&(!d||r.fecha>=d)&&(!h||r.fecha<=h)&&(!a||r.area===a)&&(!p||r.responsable===p)).sort((x,y)=>x.fecha.localeCompare(y.fecha))};}
+const fFecha=f=>{if(!f)return'';const [y,m,d]=f.split('-');return `${d}-${m}-${y}`;};
+async function crearPDF(rows,titulo,sub){
+  await cargarJsPDF();const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=210,M=14,V=[47,107,58],G=[107,122,110],T=[29,42,32];let y=0;
+  const pie=()=>{const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(...G);doc.text(`Registro de Obra · ${titulo} · Página ${i} de ${n}`,W/2,290,{align:'center'});}};
+  const nueva=()=>{doc.addPage();y=16;};
+  const necesito=h=>{if(y+h>280)nueva();};
+  // portada / encabezado
+  doc.setFillColor(...V);doc.rect(0,0,W,38,'F');
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(titulo,M,17);
+  doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.text(sub,M,25);
+  doc.text('Emitido el '+fFecha(hoy())+(cfg.autor?' por '+cfg.autor:''),M,31);
+  y=48;
+  const tot=rows.reduce((s,r)=>s+(Number(r.costo)||0),0),fot=rows.reduce((s,r)=>s+r.fotos.length,0);
+  const kp=[[String(rows.length),'Registros'],[fmt(tot),'Costo total'],[String(fot),'Fotos'],[String(new Set(rows.map(r=>r.area)).size),'Áreas']];
+  const kw=(W-2*M-9)/4;kp.forEach(([v,l],i)=>{const x=M+i*(kw+3);doc.setFillColor(232,243,234);doc.roundedRect(x,y,kw,20,2,2,'F');
+    doc.setTextColor(...V);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(v,x+4,y+10);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...G);doc.text(l,x+4,y+16);});
+  y+=30;
+  // resumen por área
+  const grp={};rows.forEach(r=>{const g=r.area||'(sin área)';grp[g]=grp[g]||{n:0,c:0};grp[g].n++;grp[g].c+=Number(r.costo)||0;});
+  doc.setTextColor(...T);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Resumen por área',M,y);y+=6;
+  doc.setFontSize(9);doc.setTextColor(...G);doc.text('Área',M,y);doc.text('Trabajos',150,y,{align:'right'});doc.text('Costo',W-M,y,{align:'right'});y+=2;doc.setDrawColor(214,226,216);doc.line(M,y,W-M,y);y+=5;
+  doc.setFont('helvetica','normal');doc.setTextColor(...T);
+  Object.entries(grp).sort((a,b)=>b[1].c-a[1].c||b[1].n-a[1].n).forEach(([g,v])=>{necesito(7);doc.text(g,M,y);doc.text(String(v.n),150,y,{align:'right'});doc.text(fmt(v.c),W-M,y,{align:'right'});y+=6;});
+  y+=6;
+  // detalle con fotos
+  doc.setFont('helvetica','bold');doc.setFontSize(12);necesito(12);doc.text('Detalle de trabajos',M,y);y+=4;
+  for(const r of rows){
+    const fotos=r.fotos.slice(0,3),dims=await Promise.all(fotos.map(f=>dimImg(f.data)));
+    const ph=fotos.length?52:0;const desc=doc.setFontSize(9.5)&&doc.splitTextToSize(r.descripcion||'',W-2*M-8);
+    const alto=22+desc.length*4.4+(r.notas?5:0)+ph+6;necesito(Math.min(alto,250));
+    const y0=y+3;doc.setDrawColor(214,226,216);doc.setFillColor(255,255,255);doc.roundedRect(M,y0,W-2*M,alto,2,2,'S');
+    doc.setFillColor(...V);doc.rect(M,y0,1.6,alto,'F');
+    y=y0+7;doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(...T);doc.text(`${r.tarea} · ${r.area}`,M+5,y);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...G);
+    doc.text(fFecha(r.fecha),W-M-4,y,{align:'right'});y+=5.5;
+    const linea=[r.responsable?'Responsable: '+r.responsable:'',r.estado?'Estado: '+r.estado:'',r.costo?'Costo: '+fmt(r.costo)+(r.detalleCosto?' ('+r.detalleCosto+')':''):'',r.lat?`GPS: ${r.lat}, ${r.lng}`:''].filter(Boolean).join('   ·   ');
+    doc.text(doc.splitTextToSize(linea,W-2*M-8),M+5,y);y+=5.5;
+    if(desc.length){doc.setFontSize(9.5);doc.setTextColor(...T);doc.text(desc,M+5,y);y+=desc.length*4.4;}
+    if(r.notas){doc.setFontSize(8.5);doc.setTextColor(...G);doc.text('Notas: '+r.notas,M+5,y);y+=5;}
+    if(fotos.length){y+=1;const gap=3,bw=(W-2*M-10-gap*2)/3;let x=M+5;
+      fotos.forEach((f,i)=>{const d=dims[i],s=Math.min(bw/d.w,46/d.h),w=d.w*s,h=d.h*s;
+        doc.addImage('data:image/jpeg;base64,'+f.data,'JPEG',x+(bw-w)/2,y+(46-h)/2,w,h,undefined,'FAST');
+        doc.setFontSize(7.5);doc.setTextColor(...G);doc.text(f.etiqueta||'',x+bw/2,y+50,{align:'center'});x+=bw+gap;});
+      y+=ph;}
+    y=y0+alto+2;
+  }
+  if(!rows.length){doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('No hay trabajos en el período elegido.',M,y+8);}
+  pie();return doc;
+}
+async function informe(enviar){
+  const f=filtroInforme();if(!f.rows.length)return toast('No hay registros con esos filtros en este equipo');
+  toast('Creando informe…',8000);
+  const titulo=f.pj?pNom(f.pj):(cfg.proyectos.length===1?cfg.proyectos[0].nombre:'Todos los proyectos');
+  const sub=`Informe de trabajos · ${f.d?fFecha(f.d):fFecha(f.rows[0].fecha)} al ${f.h?fFecha(f.h):fFecha(f.rows[f.rows.length-1].fecha)}`+(f.a?' · '+f.a:'')+(f.p?' · '+f.p:'');
+  try{
+    const doc=await crearPDF(f.rows,titulo,sub);
+    const nombre=`Informe ${titulo} ${hoy()}.pdf`.replace(/[\\/:*?"<>|]/g,'');
+    const blob=doc.output('blob'),file=new File([blob],nombre,{type:'application/pdf'});
+    const tot=f.rows.reduce((s,r)=>s+(Number(r.costo)||0),0);
+    const texto=`${titulo}\n${sub}\n${f.rows.length} trabajos · Costo total ${fmt(tot)}`;
+    if(enviar&&navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:nombre,text:texto});toast('Elige WhatsApp en la lista para enviarlo');}catch(e){if(e.name!=='AbortError')throw e;}
+    }else{
+      dl(blob,nombre);
+      if(enviar){toast('PDF descargado. Adjúntalo en WhatsApp',4000);window.open('https://wa.me/?text='+encodeURIComponent(texto+'\n(Informe PDF adjunto)'),'_blank');}
+      else toast('Informe PDF guardado ✔');
+    }
+  }catch(e){toast('No se pudo crear el informe: '+e.message,5000);}
+}
+async function compartirRegistro(id){const r=regs_all.find(x=>x.id===id);if(!r)return;
+  try{const doc=await crearPDF([r],pNom(r.proyectoId)||r.proyecto||'Registro',`${r.tarea} · ${r.area} · ${fFecha(r.fecha)}`);
+    const nombre=`${r.tarea} ${r.area} ${r.fecha}.pdf`.replace(/[\\/:*?"<>|]/g,''),blob=doc.output('blob'),file=new File([blob],nombre,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:nombre}).catch(()=>{});else dl(blob,nombre);}
+  catch(e){toast(e.message);}}
 
 // ---------- inicio ----------
 window.addEventListener('online',()=>syncAll());
